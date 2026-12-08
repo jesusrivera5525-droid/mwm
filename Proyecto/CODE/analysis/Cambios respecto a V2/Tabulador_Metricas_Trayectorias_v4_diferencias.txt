@@ -1,0 +1,8 @@
+Tabulador_Metricas_Trayectorias_v4  -  diferencias respecto a v3   (B3, 05/12/2026)
+1. NUEVA opcion 'Paralelo' (false por defecto). true procesa los ensayos con parfor. Sin Parallel Computing Toolbox, parfor corre en serie: mismo resultado, sin aceleracion (avisa).
+2. REESTRUCTURA: el cuerpo del bucle se movio a la funcion local procesar_ensayo(ruta, ctx), que devuelve un struct por ensayo. El programa principal solo reune los resultados en el mismo orden que las rutas. Valores, columnas, tabla Errores, tramos y archivos guardados: iguales a v3.
+3. Cada worker agrega a su path CODE/common y extracted_metrics (variable persistente en procesar_ensayo), porque el path del cliente no siempre se hereda.
+4. El aviso "Dataset X: sin perfil de arena propio" sale una vez antes de procesar (antes, al encontrar el primer ensayo del dataset). Con 'Paralelo' no hay avance por ensayo.
+5. Nombre, p.FunctionName e Info.version = v4. El resto de las funciones (Agrupador, Cascada, Explorador, Comparar) aceptan la tabla de la v4 igual que la de la v3.
+IMPORTANTE: Prueba_Sintetica_Tabulador_Agrupador_v2 llamaba a la v3; se entrega la v3 de esa prueba apuntando a la v4.
+No ejecutado en MATLAB. Para validar: corre v3 y v4 sobre las mismas trayectorias y compara las tablas (isequaln sobre las columnas numericas).

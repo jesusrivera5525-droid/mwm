@@ -1,0 +1,3 @@
+Prueba_Sintetica_Tabulador_Agrupador_v3  -  diferencias respecto a v2   (05/12/2026)
+1. Llama a Tabulador_Metricas_Trayectorias_v4 (antes v3), porque la v3 del Tabulador pasa al historico. Encabezado y nombre actualizados. Nada mas cambio.
+No ejecutado en MATLAB.

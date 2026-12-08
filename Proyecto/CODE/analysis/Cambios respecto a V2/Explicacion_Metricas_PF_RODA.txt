@@ -1,0 +1,147 @@
+EXPLICACION DE TODAS LAS METRICAS DEL PROYECTO  -  05/12/2026
+Ordenadas por origen: 1) PATHFINDER (PF, 12 metricas)   2) RODA (20 registradas + 2 extras)
+Cada metrica se calcula sobre UNA trayectoria (un ensayo): la lista de puntos (x, y, t) del raton nadando. Distancias en cm, tiempos en s, con el centro de la alberca en (0,0).
+Las columnas de la tabla del Tabulador llevan el nombre en ingles de aqui; las de RODA llevan el prefijo RODA_.
+
+=====================================================================================================
+LEYENDA DE LOS UMBRALES DE LA CASCADA
+La Cascada de Pathfinder asigna UNA estrategia a cada trayectoria probando reglas en orden. Los umbrales citados son los valores por defecto del CODIGO de Pathfinder (perfil 'codigo').
+Radio = radio de la alberca (50 cm en Pathfinder). IPE es el unico dato que mezcla distancia y tiempo.
+=====================================================================================================
+
+1. METRICAS DE PATHFINDER (PF)   [funciones PF_*.m en extracted_metrics]
+
+ 1.1 IPE (Ideal Path Error)                        columna IPE | cm*s | PF_ipe
+     Que mide: cuanto peor nado el raton que un nado IDEAL en linea recta a la plataforma, a la misma velocidad media del raton.
+     Como: suma, muestra por muestra, de la distancia del raton a la plataforma, menos la misma suma para el nado ideal; por el tiempo entre muestras. Minimo 0.
+     Lectura: 0 = nado ideal; mas alto = mas tiempo lejos de la plataforma. Cascada: Direct Path <= 125; Directed Search <= 1500; Indirect Search < 300.
+
+ 1.2 Error de rumbo promedio                       Average_heading_error | grados (0-180) | PF_error_rumbo_promedio
+     Que mide: en cada punto, el angulo entre la direccion del ultimo paso y la direccion hacia la plataforma; se promedia.
+     Lectura: 0 = va derecho a la plataforma; 90 = de lado; 180 = de espaldas. Cascada: Direct Path <= 40 grados; Indirect Search < 70.
+     Ojo (heredado de Pathfinder): el angulo solo se actualiza bajo ciertas condiciones de la coordenada x; si no, se arrastra el valor anterior.
+
+ 1.3 Distancia al centroide del camino             Distance_to_swim_path_centroid | cm | PF_dist_centroide
+     Que mide: dispersion. Promedio de la distancia de cada punto al "centro de gravedad" de la trayectoria (media de x, media de y).
+     Lectura: chica = nado concentrado en una zona; grande = trayectoria extendida. Cascada: Focal Search < 30 % del radio.
+
+ 1.4 Distancia media a la plataforma               Average_distance_to_goal | cm | PF_dist_media_meta
+     Que mide: promedio de la distancia de cada punto al centro de la plataforma.
+     Lectura: chica = estuvo cerca de la meta casi todo el ensayo. Cascada: Focal Search < 30 % del radio.
+
+ 1.5 Distancia recorrida                           Distance_covered | cm | PF_distancia_recorrida
+     Que mide: longitud total del camino (suma de los pasos entre puntos consecutivos).
+     Nota: aqui NO se suma el tramo (0,0) -> primer punto que si suma el Pathfinder original (error de sus autores). Cascada: Focal 100 a 400; Directed < 400; Thigmotaxis > 400.
+
+ 1.6 % en el corredor angular                      Percent_in_angular_corridor | fraccion 0-1 | PF_pct_corredor
+     Que mide: fraccion de puntos dentro de un "pasillo" angular que parte del inicio y apunta a la plataforma (ancho total 40 grados).
+     Lectura: alto = nado dirigido hacia la meta. Cascada: Directed Search >= 70 %.
+     Ojo: usa atand (no atan2) y solo evalua puntos con cierta condicion en x (como Pathfinder); el primer punto cuenta en el total pero nunca se evalua.
+
+ 1.7 % en el anillo                                Percent_in_annulus_zone | fraccion 0-1 | PF_pct_anillo
+     Que mide: fraccion de puntos en un anillo centrado en la alberca, con radio = distancia centro-plataforma y 25 cm de ancho.
+     Lectura: alto = el raton dio vueltas a la distancia a la que esta la plataforma (patron de "chaining"). Cascada: Chaining > 90 %.
+
+ 1.8 Cuadrantes visitados                          Quadrants_visited | entero 0-4 | PF_cuadrantes_visitados
+     Que mide: cuantos de los 4 cuadrantes (definidos desde el centro de la alberca) tuvieron al menos un punto.
+     Cascada: Chaining exige los 4.
+
+ 1.9 Cobertura de la alberca                       Percent_of_maze_traversed | celdas 0-100 | PF_pct_alberca_recorrida
+     Que mide: cuantas celdas distintas visito el raton en una rejilla de 11 x 11 sobre el cuadrado que rodea la alberca (tope 100). No es un % exacto del area circular.
+     Lectura: alto = exploro mucho. Cascada: Chaining < 40; Scanning 5 a 20; Random Search >= 10.
+
+ 1.10 Distancia media al centro                    Average_distance_to_centre_of_maze | cm | PF_dist_media_centro
+     Que mide: promedio de la distancia de cada punto al centro de la alberca.
+     Lectura: chica = nado por el interior; grande = nado cerca de la pared. Cascada: Scanning <= 60 % del radio.
+
+ 1.11 % en zona de pared chica                     Percent_in_smaller_thigmotaxis_zone | fraccion 0-1 | PF_pct_thigmo_chica
+     Que mide: fraccion de puntos en la banda pegada a la pared de ancho 7.5 cm (mitad de la zona de thigmotaxis de 15 cm).
+     Cascada: Thigmotaxis >= 35 %.
+
+ 1.12 % en zona de pared completa                  Percent_in_full_thigmotaxis_zone | fraccion 0-1 | PF_pct_thigmo_completa
+     Que mide: fraccion de puntos en la banda de 15 cm pegada a la pared (thigmotaxis = nadar pegado a la pared).
+     Cascada: Thigmotaxis >= 65 % (y distancia > 400 cm).
+
+ Cascada de Pathfinder (orden de las reglas; gana la primera que se cumple): Direct Path -> Focal Search -> Directed Search -> Indirect Search -> (Semi-focal, apagada) -> Chaining -> Scanning -> Thigmotaxis -> Random Search -> No reconocida.
+
+=====================================================================================================
+2. METRICAS DE RODA   [funciones RODA_*.m en extracted_metrics/RODA]
+Origen: RODA (mwm-ml-gen; Gehring 2015 y Vouros 2018). RODA trabaja con una alberca de radio 100 cm y recorta del final de cada trayectoria los puntos que ya estan a <= 1.5 x radio de plataforma de la plataforma (el raton ya esta subiendo).
+Las marcadas [clust #k] son las 8 que RODA usa para agrupar segmentos (k = posicion en su vector). Varias usan la ELIPSE DE AREA MINIMA (la elipse mas chica que encierra todos los puntos de la trayectoria).
+=====================================================================================================
+
+ 2.1  Path length (L)                  RODA_Path_length | cm
+      Longitud total del recorrido. Igual idea que Distance_covered de PF, pero sobre la trayectoria ya recortada.
+
+ 2.2  Latency (Lat)                    RODA_Latency | s
+      Duracion de la trayectoria ya recortada (sin los puntos finales sobre la plataforma). Por eso puede ser menor que la duracion del ensayo.
+
+ 2.3  Average speed (v_m)              RODA_Average_speed | cm/s
+      Promedio de la velocidad paso a paso, contando solo pasos mayores a 1 cm (para ignorar el temblor). NaN si ningun paso lo supera.
+
+ 2.4  Boundary centre x (x)            RODA_Boundary_centre_x | cm
+ 2.5  Boundary centre y (y)            RODA_Boundary_centre_y | cm
+      Coordenadas del centro de la elipse minima. Dependen de DONDE esta la trayectoria en la alberca, no de COMO nada; por eso el Explorador las excluye por defecto.
+
+ 2.6  Boundary min radius (r_a)        RODA_Boundary_min_radius | cm
+ 2.7  Boundary max radius (r_b)        RODA_Boundary_max_radius | cm
+      Semieje menor y mayor de la elipse minima: el "ancho" y el "largo" de la zona que abarca la trayectoria.
+
+ 2.8  Boundary inclination (inc)       RODA_Boundary_inclination | rad (0 a pi)
+      Angulo de inclinacion de la elipse. Depende de la orientacion de la arena; el signo puede variar segun la version de MATLAB (compara |cos|). Excluida por defecto en el Explorador.
+
+ 2.9  Boundary eccentricity (ecc)      RODA_Boundary_eccentricity | adimensional 0-1   [clust #7]
+      Que tan alargada es la elipse: 0 = circulo; cerca de 1 = muy alargada (trayectoria en linea).
+
+ 2.10 Median radius (r_12)             RODA_Median_radius | radios de arena [clust #1]
+      Mediana de la distancia al centro de la alberca, dividida entre el radio. 0 = centro; 1 = pared.
+
+ 2.11 IQR radius (r_iqr)               RODA_IQR_radius | radios de arena [clust #2]
+      Rango intercuartil (Q3 - Q1) de esa misma distancia: cuanto varia el raton su distancia al centro.
+
+ 2.12 Focus (f)                        RODA_Focus | adimensional [clust #3]
+      Cuanto recorrido hay respecto al area que abarca: 1 - (a*b) / (L^2 / 4pi). Cerca de 1 = linea casi recta; un circulo perfecto da ~0.68; puede ser negativo.
+
+ 2.13 Mean angle (ang0)                RODA_Mean_angle | rad (0 a pi)
+      Hacia que lado de la arena se concentra la trayectoria (angulo del promedio de las direcciones centro->punto). Depende de la orientacion; excluida por defecto en el Explorador. Da error (-> NaN) si el resultado no existe.
+
+ 2.14 Density (rho)                    RODA_Density | 1/cm
+      Longitud / (a*b): cuanto camino hay por unidad de elipse. Infinito si a*b = 0.
+
+ 2.15 Angular dispersion (d_ang)       RODA_Angular_dispersion | rad (0 a 2pi)
+      Diferencia entre el mayor y el menor angulo centro->punto: que tanto "gira" la trayectoria alrededor del centro. NaN si algun punto cae exactamente en el centro.
+
+ 2.16 Speed variance (v_var)           RODA_Speed_variance | (cm/s)^2
+      Varianza de la velocidad suavizada: que tan irregular es el nado (parar y arrancar vs ritmo constante).
+
+ 2.17 Longest loop (L_max)             RODA_Longest_loop | cm   [clust #8]
+      Longitud del bucle mas largo: tramo en que la trayectoria se cruza a si misma (se simplifica antes quitando puntos a < 4 cm). 0 si no hay bucles.
+
+ 2.18 Centre displacement (D_ctr)      RODA_Centre_displacement | radios de arena [clust #4]
+      Distancia entre el centro de la elipse y el centro de la ARENA, entre el radio. 0 = la trayectoria esta centrada en la alberca.
+
+ 2.19 Platform proximity (P_plat)      RODA_Platform_proximity | fraccion 0-1 [clust #6]
+      Fraccion de la LONGITUD (no del tiempo) del recorrido que cae dentro de un circulo de 6 x radio de plataforma (36 cm en RODA) centrado en la plataforma.
+
+ 2.20 Inner radius variation (Ri_CV)   RODA_Inner_radius_variation | adimensional [clust #5]
+      IQR / mediana de la distancia al centro de la ELIPSE (no de la alberca): 0 = circulo perfecto.
+
+ EXTRAS (no registradas en RODA; las agrego este proyecto):
+ 2.21 Efficiency                       RODA_Efficiency | adimensional
+      Distancia en linea recta inicio -> plataforma / longitud del recorrido. 1 = camino recto.
+ 2.22 Min distance to platform         RODA_Min_distance_to_platform | cm
+      Acercamiento minimo de la trayectoria al borde de la plataforma. Ojo: si no se puede calcular puede quedar un valor centinela (~999995); el Explorador los recorta.
+
+ Columna de contabilidad: RODA_N_puntos = cuantos puntos quedan tras el recorte (excluida del analisis por defecto).
+
+=====================================================================================================
+3. DONDE USAR CUAL (resumen)
+ - Cascada de Pathfinder: SOLO las 12 de PF.
+ - Agrupador: las 12 de PF (sin etiquetas).
+ - Explorador: 12 de PF + las de RODA, tras quitar redundantes (|rho de Spearman| >= 0.85) y las 5 excluidas por defecto (N_puntos, centre x, centre y, inclination, mean angle).
+ - Las metricas de RODA con unidades en radios de arena (r_12, r_iqr, D_ctr, Ri_CV) ya son comparables entre alberca; las demas estan en cm.
+
+=====================================================================================================
+4. QUE SON LAS "ITERACIONES" (por la mejora B1 de RODA_elipsoide_minimo)
+ Para encontrar la elipse minima, el algoritmo hace un ajuste y lo REPITE hasta que el resultado deja de cambiar de forma apreciable (tolerancia 0.01). Cada repeticion es una "iteracion"; suelen ser unas 60 a 80.
+ La version anterior, en cada repeticion, construia una tabla gigante de N x N (N = numero de puntos) solo para leer su diagonal. La nueva calcula directamente la diagonal. El resultado es el mismo y, con 2250 puntos, unas 100 veces mas rapido (medido en un equivalente en numpy).

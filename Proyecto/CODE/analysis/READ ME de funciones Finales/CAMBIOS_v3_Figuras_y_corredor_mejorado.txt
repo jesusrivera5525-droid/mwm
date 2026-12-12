@@ -1,0 +1,95 @@
+CAMBIOS DE LA v3 - Comprobador_Metricas_PF_independiente_v3.m   (10/12/2026)
+=====================================================================
+NO ejecutado en MATLAB. Este archivo explica SOLO lo que cambio respecto a la v2 y por que.
+(La guia de preparacion y uso esta en Informe_Comprobador_Metricas_PF_independiente_v3.txt.)
+Archivos nuevos o cambiados: Comprobador_Metricas_PF_independiente_v3.m y PF_pct_corredor_mejorado.m (este va en CODE/extracted_metrics/).
+
+---------------------------------------------------------------------
+PARTE A. CAMBIOS GENERALES QUE PEDISTE
+---------------------------------------------------------------------
+A1. LINEAS PUNTEADAS GRISES AL 50 % DE TRANSPARENCIA
+    Las lineas punteadas grises (distancia de cada muestra al punto en dist. media a la plataforma / al centro / al centroide; "inicio -> muestra" de los dos corredores;
+    "centro -> muestra" del anillo y las dos zonas de pared) ahora llevan color RGBA con alfa 0.5.
+    Si tu version de MATLAB no aceptara RGBA, la funcion mezcla el color con blanco (el mismo efecto visual, sin transparencia real).
+    NO cambie las lineas de color: las verdes/negras del error de rumbo, las naranjas del IPE y las rojas de la distancia recorrida siguen opacas porque son el dato
+    principal de esas figuras. Si quieres que tambien sean traslucidas, es un cambio de una linea por figura.
+
+A2. EL BOTON "AJUSTAR AL RECORRIDO" (por que parecia que no hacia nada)
+    Hacia exactamente lo que decia: ajustar la vista al cuadro que encierra tu recorrido (mas margen). En el ensayo PF-B6-311-01-01 el raton recorre casi toda la alberca,
+    asi que ese cuadro es practicamente la alberca completa y NO se notaba el cambio. Era una mala idea para ese tipo de ensayo.
+    Lo reemplace por un MENU DE VISTA con cinco opciones:
+        Vista: alberca completa
+        Vista: ajustar al recorrido                       (lo de antes; sirve en ensayos cortos como PF-B6-311-10-04)
+        Vista: seguir la muestra (ventana grande / media / chica)
+    "Seguir la muestra" centra la alberca en la muestra que elijas con el deslizador y la vista se mueve CON el deslizador. Ventanas: semiancho de 50 %, 25 % y 12 % del radio de la alberca
+    (en PF: 25, 12.5 y 6 cm de semiancho). Es el zoom real para ver el detalle de un punto en un recorrido enredado como el de tu ejemplo.
+    Tambien: el PNG "_zoom" ya NO se genera cuando el recorrido ocupa casi toda la alberca (>= 90 % del ancho), porque saldria identico al PNG normal.
+
+A3. DESLIZADOR (lo que te gusto): dos ajustes
+    - Color: gris oscuro [0.25 0.25 0.25] (75 % negro / 25 % blanco) en el circulo, la linea y el punto de la grafica derecha. Ya no choca con el rojo de otras figuras.
+    - El texto bajo la barra ahora dice tambien la POSICION: "Muestra 123 de 601 | posicion x = ..., y = ... cm | t = ... | (dato de la metrica)".
+      x, y estan en cm con el centro de la alberca en (0,0) (igual que las tablas por punto).
+
+A4. TAMANOS DE LA ALBERCA ("tabla rayada")
+    Todas las figuras con alberca ahora llevan REGLA: marcas en los ejes x e y en cm, cuadricula punteada con la misma separacion, y en la leyenda la linea
+    "alberca: diametro 100 cm (cuadricula cada 10 cm)". El paso de la cuadricula se elige solo para dejar <= 12 divisiones en el diametro
+    (alberca PF de 100 cm: cada 10 cm; RODA de 200 cm: cada 20 cm; RT de 300 cm: cada 25 cm). La figura de cobertura conserva solo su rejilla de celdas (no se duplica la cuadricula).
+    Para dejar sitio a las marcas, la alberca se desplazo un poco dentro de la figura.
+
+---------------------------------------------------------------------
+PARTE B. CAMBIOS ESPECIFICOS
+---------------------------------------------------------------------
+B1. % EN EL CORREDOR ANGULAR MEJORADO (metrica NUEVA, la numero 13)
+    Problema del corredor de PF original: usa atand((y-y0)/(x-x0)). Esa funcion no distingue una direccion de su opuesta, asi que el pasillo se extiende tambien DETRAS del inicio
+    y mas ALLA de la plataforma (se ve en la figura del corredor: la franja verde continua al otro lado del inicio). Eso es lo que querias corregir.
+    Definicion nueva (la implementada):
+      - angulo de cada muestra respecto a la recta inicio -> plataforma, con ATAN2 y con signo, envuelto a [-180, 180] grados;
+      - cuenta si ese angulo esta dentro de +/- 20 grados (corridor_width = 40 en total, el mismo ancho que PF) Y su AVANCE sobre el eje inicio -> plataforma es <= la distancia inicio -> plataforma;
+      - la region valida es un TRIANGULO con vertice en el inicio, eje hacia la plataforma y lado opuesto perpendicular al eje, a la altura del CENTRO de la plataforma.
+    Decisiones que tome y que puedes cambiar:
+      a) El corte esta en el centro de la plataforma, no en su borde lejano. Un raton que sube a la plataforma y pasa del centro deja de contar en esas muestras.
+         Si prefieres el borde lejano (distancia + radio de la plataforma) es un cambio de una linea en los dos archivos.
+      b) Las muestras que coinciden con el inicio (angulo indefinido) no cuentan; el total sigue siendo el numero de muestras. El corredor original tampoco evalua la primera muestra y la cuenta en el total.
+      c) La condicion heredada de PF sobre x ("x previa distinta de 0, x distinta de la previa y de la inicial") NO se usa: era una rareza de PF y aqui se evalua cada muestra.
+    Donde esta:
+      - Comprobador: figura "Corredor angular mejorado" (triangulo sombreado, lineas inicio -> muestra translucidas, dentro/fuera, deslizador con angulo y avance sobre el eje),
+        hoja 13_corredor_mej del Excel y fila 13 del Resumen.
+      - Funcion PF_pct_corredor_mejorado.m (para CODE/extracted_metrics): calcula lo mismo con otro codigo (bucle con atan2), asi la columna Funcion_PF tiene con que comparar.
+        Si no la copias a esa carpeta, la fila 13 se calcula solo con el codigo independiente (la comparacion dice "n/a (sin funcion PF_*)") y sale un aviso.
+      - NO esta incluida en el Tabulador ni en el Agrupador/Cascada. Es una metrica nueva sin respaldo del original: Original_PF queda en NaN. Si la quieres en el Tabulador, se agrega despues.
+    El corredor original sigue igual; las dos figuras se pueden comparar lado a lado.
+
+B2. ERROR DE RUMBO: "SUMA TOTAL" DE LOS ANGULOS
+    Interpretacion que implemente (dime si querias otra): el promedio es suma / numero de muestras, asi que se muestra la SUMA ACUMULADA de los angulos.
+      - En la grafica de la derecha, un EJE DERECHO (violeta) con la suma acumulada de los angulos vigentes a lo largo del ensayo. La pendiente media de esa curva es el promedio.
+        El total final aparece en la leyenda, en el titulo del eje ("suma total = X grados / N muestras = promedio Y grados") y en el subtitulo de la figura.
+      - En el deslizador, cada muestra muestra la suma acumulada hasta ahi y el promedio hasta ahi (para ver como se va formando el valor final).
+      - Tablas: las hojas del rumbo ahora traen Suma_acumulada_grados y Promedio_acumulado_grados por muestra.
+    Lo que NO es: una suma vectorial. Un angulo sin signo no tiene direccion, asi que no se puede sumar como vector. Si lo que querias era ver "hacia donde miran en promedio" como una
+    FLECHA (promedio vectorial de la direccion del raton respecto a la plataforma, con signo izquierda/derecha), eso requiere calcular el angulo con signo; es una metrica distinta y se puede agregar.
+
+---------------------------------------------------------------------
+PARTE C. LO QUE ENCONTRE EN TUS ARCHIVOS (ensayo PF-B6-311-01-01)
+---------------------------------------------------------------------
+  - Corrio completo y el Excel salio con todas las hojas.
+  - Ese ensayo dura 60 s y NO termino sobre la plataforma, por eso el recorte RODA no aplica (la hoja Recorte_info lo dice). Para probar el recorte necesitas un ensayo que si termine en ella.
+  - Hipotesis del tramo extra de la distancia del original: en este ensayo NO se sostiene. La distancia original supera a la nuestra en ~108.3 cm (la distancia centro->inicio es ~38 cm), y el IPE
+    recalculado sumando esa diferencia (2679.55) queda MAS lejos del original (2624.79) que el independiente (2677.30). En el ensayo PF-B6-311-10-04 si se acercaba. Conclusion: la hipotesis no es general.
+    La nota de la hoja Notas ahora lo dice automaticamente para cada ensayo ("apoya la hipotesis" / "NO explica este ensayo").
+  - Cobertura: el original da 41.67 = 60/144, consistente con una rejilla de 12 x 12; nosotros usamos 11 x 11.
+  - Error de rumbo: 88.5223 (independiente = funcion) contra 88.86 (original): diferencia pequena y sin explicar.
+
+---------------------------------------------------------------------
+PARTE D. OTROS CAMBIOS
+---------------------------------------------------------------------
+  - Fila 13 del Resumen y hoja 13_corredor_mej del Excel; el recorte (completa / RODA sin modificar / RODA adaptado) tambien se calcula para esta metrica.
+  - Ya no hace falta el boton de zoom: se elimino (lo sustituye el menu de vista).
+  - La figura "metrica no calculable" respeta c.dibujar (antes podia abrir una figura al calcular variantes de recorte sin plataforma).
+  - Distribucion de la figura ajustada (alberca mas a la derecha y mas arriba) para las marcas de la regla y para que el deslizador/menu no tapen nada.
+
+---------------------------------------------------------------------
+PARTE E. LIMITES Y RIESGOS
+---------------------------------------------------------------------
+  - No se ha ejecutado en MATLAB. Puntos con mas riesgo de fallar: el eje derecho del rumbo (yyaxis), el menu de vista, la transparencia RGBA y la posicion exacta de los controles en tu pantalla.
+    Si algo sale desalineado, mandame una captura.
+  - Con trayectorias largas (600 muestras como la tuya) cada figura crea cientos de lineas con datatip; si tarda, usa 'MaxEjemplos', 200 o 'VerFiguras', false.

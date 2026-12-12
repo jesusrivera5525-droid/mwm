@@ -1,0 +1,93 @@
+Variabilidad_Mismo_Inicio_Final.m   (version final, 10-dic; antes v5)
+
+ESTADO: NO ejecutado en MATLAB por quien lo escribio (no hay MATLAB en su entorno). Si falla, copia el mensaje de error completo.
+
+1. DONDE PONERLO
+Proyecto/CODE/analysis/   (version nueva; la v5 queda como respaldo)
+
+CAMBIOS RESPECTO A LA v5
+ - variabilidad_todos_los_ratones: se quita el parentesis del titulo; ahora dice solo "aro = PF-B6-251".
+ - todos_los_inicios_todos_los_ratones: el texto "Norte M1: n | M2: n" ya no va dentro de la alberca; los conteos
+   por inicio estan en la leyenda, fuera de la figura. Se quitan los parentesis "(color intenso)" y "(color pastel)"
+   (tambien en la leyenda de todos_los_inicios de cada raton). El resto de las figuras no cambia.
+ - Nombre: la funcion y el LEEME se llaman Final (salidas: Mismo_Inicio_Final_<fecha>, Mismo_Inicio_Final.xlsx/.mat).
+
+2. QUE HACE
+Compara nados del MISMO raton, desde el MISMO inicio, hacia la MISMA plataforma y en la MISMA fase
+(Adquisicion = M1, Reversal = M2). Nunca mezcla inicios, plataformas ni fases. Los probes, la plataforma
+visible y los inicios atipicos se excluyen (hoja Excluidos). El reentrenamiento (dia 10, M1) va aparte.
+
+Numeracion de nados: "Ensayo N" = numero de nado acumulado del raton, contando TODOS sus nados en orden
+(dia, ensayo), incluido el probe del dia 9. Asi d2 e1 = Ensayo 5, d10 e1 = Ensayo 34, d11 e1 = Ensayo 38.
+Columna nueva en el Excel: Ensayo_acum. Tambien D0_cm (distancia recta inicio-plataforma) y
+Dist_rel = Dist_cm / D0_cm (1 = nado directo).
+
+Figuras por raton (carpeta del raton):
+ 1) todos_los_inicios: todos los puntos de partida en una alberca con cuadricula en cm. Color = inicio;
+    M1 = color intenso con borde negro (adquisicion + reentrenamiento); M2 = pastel traslucido (reversal);
+    aro negro = reentrenamiento (dia 10). La leyenda indica cuantos nados son de cada fase.
+ 2) nados_Adquisicion y 3) nados_Reversal: filas = inicio, columnas = dia (encabezado "Dia N").
+    Rotulo grande "Ensayo N" (acumulado). Si un dia repite inicio, aparece otra columna.
+ 4) comparativa: arriba el orden de los inicios por dia (dias 1 a 15; los dias sin analisis son un bloque
+    gris con el nombre de su fase: Probe, Probe reversal, Plataforma visible). Abajo: una columna por inicio,
+    partida en 2 cortes (dias 1-8 | dias 10-13), una fila por metrica, MISMA escala en todos los paneles
+    de la fila (Duracion siempre 0-62 s). Numero junto al punto = ensayo acumulado. x negra = revisar rastreo.
+ 5) comparativa_inicios_juntos: los 4 inicios superpuestos (mismos cortes y escalas) + una fila extra
+    Distancia/recta inicio-meta. Sirve para ver si la posicion de inicio afecta el desempeno.
+    Ojo: distancia y duracion dependen de que tan lejos queda la plataforma de cada inicio; por eso la
+    fila Dist/recta es la comparacion justa.
+ 6) inicio_fin_y_retencion: primero/ultimo nado de cada fase + reentrenamiento, con "Dia N" y "Ensayo N".
+Una figura general (todos los ratones): variabilidad_todos_los_ratones. Un panel por inicio Y plataforma
+(Norte M1, Norte M2, Sur M1, ...), filas = DE de la distancia y dispersion de trayectoria.
+  - Cada punto = UN raton (su DE de distancia entre sus nados de ese inicio y plataforma). Hay ~35 puntos
+    por panel porque son 35 ratones, no 35 nados. La raya negra = media de los ratones. Aro = raton elegido.
+  - M1 tiene ~8 nados por raton e inicio y M2 solo 3; con tan pocos nados la DE no es comparable entre
+    M1 y M2 (ademas en M1 hay aprendizaje: los primeros dias inflan la DE). Por eso van en paneles separados.
+
+Dif. de forma (explicacion detallada):
+  Es la distancia RMS (en cm) entre la trayectoria de un nado y las de los demas nados del MISMO grupo
+  (mismo raton + fase + plataforma + inicio). Cero significa trayectorias identicas. El dia 10 (reentrenamiento)
+  no tiene dato porque hay un solo nado por inicio y no tiene con quien compararse.
+  RMS = "root mean square" = raiz del promedio de los cuadrados. Se calcula asi, para un nado A frente a otro B:
+   1) Cada trayectoria se remuestrea a 101 puntos EQUIDISTANTES A LO LARGO DEL CAMINO (longitud de arco): el punto 1
+      es el inicio, el 51 es la mitad del recorrido, el 101 es el final. Asi no importa cuanto duro el nado ni la
+      velocidad: se compara "el mismo avance del recorrido".
+   2) Se miden 101 distancias en linea recta, punto k de A contra punto k de B (en cm).
+   3) Se elevan al cuadrado, se promedian y se saca la raiz cuadrada: RMS = sqrt( mean( d_k^2 ) ).
+   4) Un nado del grupo con k nados se compara contra los otros k-1 y se promedian esos k-1 RMS.
+  Ejemplo: 25 cm significa que, en promedio, los puntos correspondientes de dos nados del grupo quedan separados
+  unos 25 cm (la alberca mide 50 cm de radio).
+  Por que RMS y no un promedio simple: al elevar al cuadrado, las separaciones grandes pesan mas que las pequenas;
+  dos nados parecidos con un solo tramo muy distinto salen mas diferentes que con un promedio simple.
+  Limites: compara FORMA y posicion, no tiempo; un nado muy corto contra uno muy largo siempre sale diferente; y
+  un mismo recorrido hecho en espejo (a la izquierda vs a la derecha) tambien sale diferente.
+  Relacion con la "Dispersion de trayectoria" de la figura general: usa los mismos 101 puntos, pero en lugar de
+  comparar de dos en dos, mide cuanto se separan todos los nados del grupo respecto a su trayectoria promedio.
+
+Discrepancias (se marcan, NO se borran ni excluyen): salto de posicion, hueco sin muestras, puntos fuera
+de la alberca (>1.10 R). Si el nado TERMINA fuera de la alberca, la explicacion agrega "probable retiro
+anticipado del animal". Toda x negra de las figuras esta en Discrepancias_trayectoria.xlsx.
+
+Colores: Norte azul, Este rojo, Sur verde, Oeste morado. Formas: circulo = M1, cuadrado = M2, triangulo = M3.
+
+3. QUE NECESITA QUE EXISTA ANTES
+- MATLAB R2021a o posterior
+- Proyecto/CODE/common/: standard_schema.m, dataset_name_v1.m
+- Proyecto/CODE/extracted_metrics/: PF_estandarizar_arena.m, PF_distancia_recorrida.m, PF_ipe.m
+- Trayectorias .mat en Proyecto/DATA/ALL_ADAPTED_RAW_DATA/ y la tabla del Tabulador v4
+
+4. COMO PROBARLO
+  close all
+  R = Variabilidad_Mismo_Inicio_Final([], 'Raton', 251);
+Revisiones:
+- R.Discrepancias(R.Discrepancias.ID == "PF-B6-251-12-04", :)  debe existir (Reversal, fuera de la alberca).
+- En nados_Adquisicion, la columna "Dia 2" del Norte debe decir Ensayo 5 (si el e1 de ese dia fue Norte;
+  si no, el numero sera el que corresponda al orden real).
+- En comparativa, los cortes son 1-8 y 10-13 y todos los paneles de Duracion van de 0 a 62.
+- Si marca de mas o de menos en rastreo, ajusta 'SaltoMin' (0.30 = 15 cm).
+
+5. QUE ESPERAR
+Por raton, 7 ventanas (variabilidad_del_raton, todos_los_inicios, nados_Adquisicion, nados_Reversal, comparativa,
+comparativa_inicios_juntos, inicio_fin_y_retencion) mas, una sola vez, variabilidad_todos_los_ratones y todos_los_inicios_todos_los_ratones. Excel: Mismo_Inicio_Final.xlsx
+(Promedios, Grupos, Ensayos, Anclas, Retencion, Orden_inicios, Excluidos) y Discrepancias_trayectoria.xlsx.
+Maximiza la ventana si los rotulos se ven chicos.

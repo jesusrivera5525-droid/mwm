@@ -1,0 +1,137 @@
+INFORME - Comprobador_Metricas_PF_independiente_v3.m   (10/12/2026)
+=====================================================================
+Este informe es autocontenido: no hace falta leer versiones anteriores.
+NO ejecutado en MATLAB al momento de entregarlo. Si aparece un "error:", copia el mensaje completo.
+
+1. QUE ES
+   Funcion que toma uno o varios IDs de trayectoria y, por cada uno, calcula 13 metricas: las 12 de Pathfinder (PF) mas una metrica NUEVA, el
+   "% en el corredor angular MEJORADO" (atan2, triangulo inicio -> plataforma). Cada metrica se calcula tres veces:
+     a) Independiente : codigo propio dentro de la funcion (no llama a las PF_* ni a PF_estandarizar_arena).
+     b) Funcion_PF    : las funciones PF_* de extracted_metrics, llamadas con la ruta del .mat (para la metrica nueva, PF_pct_corredor_mejorado).
+     c) Original_PF   : valores que dejo el software original de Pathfinder en su CSV maestro de resultados. Solo existe para ensayos PF y solo para 6 metricas
+                        (IPE, error de rumbo, distancia media a la plataforma, distancia recorrida, corredor, cobertura).
+   Genera una figura por metrica con la trayectoria real y el calculo dibujado, una tabla resumen, una tabla por punto por metrica, un Excel, un .mat y PNG.
+   Tambien calcula, aparte, tres variantes (completa / "RODA sin modificar" / "RODA adaptado") para evaluar un recorte del final del ensayo (seccion 8).
+   Las x, y, t originales NUNCA se modifican.
+
+2. DONDE VA CADA ARCHIVO
+   Proyecto/CODE/analysis/Comprobador_Metricas_PF_independiente_v3.m
+   Proyecto/CODE/extracted_metrics/PF_pct_corredor_mejorado.m      (junto a las demas PF_*; sin este archivo la metrica 13 se calcula solo con el codigo independiente)
+   La raiz del proyecto se deduce de la ubicacion del comprobador (CODE/analysis -> sube dos niveles). No lo muevas; si lo haces, usa 'RaizProyecto', 'ruta\Proyecto'.
+   El nombre no lleva acento porque MATLAB no admite acentos en nombres de funcion.
+
+3. ESTRUCTURA QUE DEBE EXISTIR (nombres exactos)
+   Proyecto/
+   +-- CODE/
+   |   +-- analysis/            Comprobador_Metricas_PF_independiente_v3.m
+   |   +-- common/              standard_schema.m, dataset_name_v1.m
+   |   +-- extracted_metrics/   (se busca por ese nombre exacto; sus subcarpetas se agregan solas al path)
+   |       las 12: PF_distancia_recorrida, PF_ipe, PF_error_rumbo_promedio, PF_dist_media_meta, PF_dist_media_centro, PF_dist_centroide,
+   |               PF_pct_corredor, PF_pct_anillo, PF_pct_thigmo_chica, PF_pct_thigmo_completa, PF_cuadrantes_visitados, PF_pct_alberca_recorrida
+   |       la 13: PF_pct_corredor_mejorado (nueva; opcional, ver seccion 2)
+   |       y     : PF_estandarizar_arena, RT_estandarizar_arena, RD_estandarizar_arena, GEN_estandarizar_arena
+   |       (las PF_* las llaman segun el prefijo del ID; deben estar aunque pruebes solo PF)
+   +-- DATA/
+   |   +-- ALL_ADAPTED_RAW_DATA/WT/PF-B6-311-01-01.mat ...   (y OTHER/ para otras cepas)
+   |   +-- ORIGINAL_RAW_DATA/Pathfinder/ORIGINAL_OUTPUT_DATA/COMPILED OUTPUT METADATA A ANALIZAR.csv
+   +-- RESULTADOS/              (junto a CODE y DATA; la subcarpeta de salida se crea sola)
+
+4. QUE CORRER ANTES
+   a) El importador del dataset, para que existan los .mat por trayectoria (Current Folder = CODE/import):
+        Pathfinder: import_pathfinder_csv_v3 | Rtrack: import_rtrack_json_v1 | RODA: import_RODA_xlsx_v4
+        CyclinD2: import_cyclinD2_mwm_xlsx_v2 | ValueComplexity: import_value_complexity_xlsx_v2
+      Debe terminar con "Verificacion OK" y "=== listo ===". Comprueba que exista DATA/ALL_ADAPTED_RAW_DATA/WT/<ID>.mat (o OTHER).
+   b) NO hace falta correr el Tabulador, el Agrupador ni otras funciones de analisis. (El Tabulador sirve despues, para comparar su fila con la del comprobador;
+      no incluye la metrica 13.)
+   c) Solo para la columna Original_PF: copiar los .csv del zip "Resultados originales de Pathfinder" a la SUBCARPETA
+      DATA/ORIGINAL_RAW_DATA/Pathfinder/ORIGINAL_OUTPUT_DATA/ (debe ser subcarpeta: import_pathfinder_csv lee todos los .csv sueltos de Pathfinder/ como trayectorias).
+      Si falta, la funcion avisa y deja Original_PF en NaN; lo demas funciona.
+
+5. REQUISITOS DE MATLAB
+   R2021a o posterior (datatips: R2019b+). Sin toolboxes adicionales.
+   Cierra el Excel de resultados si esta abierto de una corrida anterior; si no, no se puede reescribir (el .mat y los PNG si se guardan).
+
+6. COMO CORRERLO
+     R = Comprobador_Metricas_PF_independiente_v3('PF-B6-311-10-04')
+     R = Comprobador_Metricas_PF_independiente_v3('PF-B6-311-10-04', 'PF-B6-311-09-01')            % varios IDs, cada uno con sus figuras/tablas/carpeta
+     R = Comprobador_Metricas_PF_independiente_v3('PF-B6-311-10-04', 'Recorte', 'adaptado')         % figuras con el recorte aplicado
+   Formato del ID: DATASET-CEPA-RATON-DIA-ENSAYO. En Pathfinder RATON = caja*10 + animal (31-1 -> 311).
+   Opciones (pares nombre-valor, despues de los IDs):
+     'Recorte'       'ninguno' (defecto) | 'roda' | 'adaptado'   variante que se dibuja y va a la columna Independiente (seccion 8)
+     'FactorRecorte' 1.5     multiplo del radio de la plataforma que define la zona del recorte
+     'VerFiguras'    true    false = no abre ventanas, solo guarda PNG (mas rapido; sin datatips, deslizador ni menu de vista)
+     'PNGzoom'       true    ademas de cada PNG, guarda <ID>_NN_<metrica>_zoom.png ajustado al recorrido (solo si el recorrido ocupa menos del 90 % de la alberca)
+     'Guardar'       true    false = no escribe archivos
+     'Excel'         true    false = no escribe el .xlsx
+     'MaxEjemplos'   Inf     cuantas muestras llevan trazo propio (Inf = todas; baja a 200 si hay figuras muy lentas). Las tablas siempre traen todos los puntos
+     'Tolerancia'    1e-9    tolerancia relativa independiente vs funcion
+     'RaizProyecto'  ''      ruta de Proyecto si moviste el archivo
+     'Mostrar'       true    resumen en la consola
+
+7. QUE HACEN LAS FIGURAS
+   - Una figura por metrica con la trayectoria real. Las lineas punteadas son el calculo (distancia de cada muestra a la plataforma, angulo del rumbo, etc.).
+     Las punteadas grises (hacia un punto, "inicio -> muestra", "centro -> muestra") son translucidas al 50 %.
+   - ALBERCA CON REGLA: marcas en cm en los ejes y cuadricula punteada; el diametro y la separacion de la cuadricula salen en la leyenda
+     (alberca PF de 100 cm: cada 10 cm; RODA 200 cm: cada 20; RT 300 cm: cada 25).
+   - Pie de figura: Independiente | Funcion | Original PF | unidad. Sin veredicto: la comparacion esta en la tabla.
+   - La leyenda va apilada en vertical bajo la alberca.
+   - CLIC en una linea punteada, un punto o una linea de la grafica derecha: aparece un cuadro (datatip) con el dato real (muestra, t, valor...).
+   - DESLIZADOR (a la derecha en las figuras de dos paneles; bajo la alberca en las de uno): recorre las muestras una por una. Resalta en gris oscuro la muestra,
+     su trazo y su valor, y un texto dice: numero de muestra, posicion x, y (cm; centro de la alberca = 0,0), t y el dato de la metrica. No hay en cuadrantes ni cobertura.
+   - MENU DE VISTA: alberca completa | ajustar al recorrido | seguir la muestra del deslizador con ventana grande (semiancho 50 % del radio), media (25 %) o chica (12 %).
+     "Seguir la muestra" es el zoom para ver el detalle de un punto: la vista se mueve con el deslizador.
+   - ERROR DE RUMBO: la grafica derecha tiene un eje derecho (violeta) con la SUMA ACUMULADA de los angulos; el total y el promedio (= suma / muestras) salen en el titulo.
+   - Las muestras de la cola final del recorte se marcan: aro gris = las descartaria el recorte adaptado (siguen contando); X gris = ya descartadas (modo con recorte).
+   - Interactivo solo en la ventana de MATLAB: el PNG no tiene clic, deslizador ni menu.
+
+8. EL RECORTE DEL FINAL DEL ENSAYO (formula de RODA)
+   Problema: cuando el raton ya esta sobre la plataforma, sus ultimos pasos son diminutos y el angulo del rumbo se vuelve ruido, lo que altera el promedio.
+   RODA recorta esa cola: desde el ultimo punto hacia atras, descarta los puntos a <= 1.5 x radio de la plataforma. En PF son 6.75 cm (plataforma de 9 cm).
+   Ejemplo: 45 puntos y la cola final dentro de la zona empieza en el punto 39:
+     RODA sin modificar : usa los puntos 1 a 38
+     RODA adaptado      : usa los puntos 1 a 39  (el primer punto que entro a la zona queda como final)
+   Si el ultimo punto no esta en la zona (el ensayo no termino sobre la plataforma), o el ensayo es probe, no se recorta. Un raton que roza la plataforma y se va no se recorta.
+   Las 13 metricas se calculan siempre en las tres variantes (completa, RODA sin modificar, RODA adaptado) y se comparan en el Excel.
+
+9. LA METRICA NUEVA: % EN EL CORREDOR ANGULAR MEJORADO
+   El corredor de PF usa atand, que no distingue una direccion de su opuesta: el pasillo tambien cuenta lo que queda detras del inicio y mas alla de la plataforma.
+   La version mejorada usa atan2 y cuenta una muestra si: (1) su angulo respecto a la recta inicio -> plataforma, con signo, esta dentro de +/- 20 grados
+   (40 en total, como PF) y (2) su avance sobre ese eje es <= la distancia inicio -> plataforma. La region es un triangulo con vertice en el inicio; la base queda a la altura
+   del CENTRO de la plataforma. Las muestras que coinciden con el inicio no cuentan y el total es el numero de muestras. No existe en el original: Original_PF = NaN.
+
+10. QUE GENERA Y DONDE
+   Proyecto/RESULTADOS/evaluación de métricas de PF/AAAAMMDD_<ID>/      (carpeta con acentos; una por ID y dia)
+     <ID>_evaluacion_metricas.xlsx   hojas:
+        Resumen                    13 metricas: Independiente | Funcion_PF | Original_PF | diferencias | Comparacion_Indep_vs_Funcion | Nota
+        Recorte_RODA_vs_adaptado   completa | RODA sin modificar | RODA adaptado | diferencias | Funcion_PF_completa | Original_PF
+        Recorte_info               muestras que usa cada variante, tiempos finales, indice de la cola, primer contacto con la plataforma, motivo
+        Recorte_por_punto          cada muestra: distancia a la plataforma, en zona, en cola final, usada por cada variante
+        Intermedios_escalares      valores intermedios por metrica
+        Notas                      diferencias con el original PF (tramo extra de (0,0) y su efecto en el IPE: hipotesis comprobada ensayo por ensayo), corredor mejorado, recorte
+        Info                       datos del ensayo y de la corrida
+        01_distancia ... 13_corredor_mej   tabla por punto de cada metrica (el rumbo trae suma y promedio acumulados)
+     <ID>_evaluacion_metricas.mat   las mismas tablas
+     <ID>_NN_<metrica>.png          una figura por metrica (NN = 01 a 13)
+     <ID>_NN_<metrica>_zoom.png     la misma figura ajustada al recorrido (solo cuando cambia algo; no hay en cuadrantes ni cobertura)
+   Si corres el mismo ID el mismo dia se sobrescriben los archivos. La carpeta no interfiere con Agrupador/Cascada/Explorador (toman el .mat mas reciente de la carpeta del dataset).
+
+11. COMO LEER EL RESULTADO
+   - Resumen, columna Comparacion_Indep_vs_Funcion: "iguales" = independiente y funcion dan lo mismo; "DIFIEREN" = revisar (pasame ID y fila); "n/a (recorte activo)" o
+     "n/a (sin funcion PF_*)" = no comparable. Ese estado NO incluye al original PF.
+   - Original_PF = NaN significa: la metrica no la exporta el original, el ensayo no es PF o no hubo pareja. Distancia y cobertura NO se esperan iguales al original
+     (tramo extra; rejilla 12x12). Las demas diferencias con el original se muestran sin juzgarlas.
+   - Para validar a ojo: compara lo dibujado con la hoja por punto de esa metrica y con la fila del Resumen; despues compara con la fila del Tabulador del mismo ID.
+   - Para decidir sobre el recorte: mira Recorte_RODA_vs_adaptado y Recorte_por_punto (necesitas un ensayo que SI termine sobre la plataforma).
+
+12. PROBLEMAS FRECUENTES
+   - "No encuentro en el path: PF_..."          -> falta CODE/extracted_metrics o su nombre no es exacto.
+   - Aviso "No encuentro PF_pct_corredor_mejorado.m" -> copia ese archivo a CODE/extracted_metrics; mientras tanto la metrica 13 solo usa el codigo independiente.
+   - "No encuentro <ID>.mat"                    -> no se corrio el importador, o el ID esta mal (RATON = caja*10+animal).
+   - Warning "No pude leer los resultados originales" -> falta la subcarpeta ORIGINAL_OUTPUT_DATA o el CSV maestro; solo afecta Original_PF.
+   - Warning del Excel                          -> el .xlsx estaba abierto; cierralo y repite (el .mat y los PNG se guardaron).
+   - Ensayos con plataforma NaN                 -> las metricas que la usan dan NaN y la figura lo avisa; no hay recorte.
+   - Figuras lentas                             -> 'MaxEjemplos', 200 o 'VerFiguras', false.
+   - Los datatips o el menu no aparecen          -> versiones anteriores a R2019b, o 'VerFiguras', false.
+   - Ensayos que no son PF (RT, RD, CD, VC)     -> funcionan; Original_PF queda NaN; las unidades siguen el perfil de arena de cada dataset
+                                                    (RT 300/11 cm, RD 200/12 cm, otros: la arena del propio .mat).
+   - Ensayos probe                              -> no se recortan (no hay plataforma).
